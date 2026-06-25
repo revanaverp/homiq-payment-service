@@ -4,34 +4,74 @@ namespace App\Http\Controllers;
 
 use App\Models\Payment;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 
 class PaymentController extends Controller
 {
-    // POST /payments
+    // POST /api/payments
     public function store(Request $request)
     {
-        $payment = Payment::create([
-            'order_id' => $request->order_id,
-            'amount' => $request->amount,
-            'status' => 'SUCCESS'
+        $validator = Validator::make($request->all(), [
+            'order_id' => 'required|integer',
+            'amount'   => 'required|numeric|min:0',
+            'method'   => 'nullable|string|max:50',
         ]);
 
-        return response()->json($payment, 201);
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation error',
+                'errors'  => $validator->errors()
+            ], 422);
+        }
+
+        $payment = Payment::create([
+            'order_id' => $request->order_id,
+            'amount'   => $request->amount,
+            'method'   => $request->method,
+            'status'   => 'SUCCESS',
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Payment created successfully',
+            'data'    => $payment
+        ], 201);
     }
 
-    // GET /payments/{id}
+    // GET /api/payments/{id}
     public function show($id)
     {
-        return response()->json(
-            Payment::findOrFail($id)
-        );
+        $payment = Payment::find($id);
+
+        if (!$payment) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Payment not found'
+            ], 404);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data'    => $payment
+        ], 200);
     }
 
-    // GET /payments/order/{orderId}
+    // GET /api/payments/order/{orderId}
     public function getByOrder($orderId)
     {
-        return response()->json(
-            Payment::where('order_id', $orderId)->first()
-        );
+        $payment = Payment::where('order_id', $orderId)->first();
+
+        if (!$payment) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Payment not found for this order'
+            ], 404);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data'    => $payment
+        ], 200);
     }
 }
